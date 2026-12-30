@@ -1,3 +1,5 @@
+import { motion } from 'motion/react';
+
 export default function Button({
   children,
   variant = 'primary',
@@ -7,24 +9,27 @@ export default function Button({
   ...props
 }) {
   const base =
-    'inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2';
+    'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2';
 
   const variants = {
-    primary: 'bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:ring-indigo-500',
-    secondary: 'bg-slate-100 text-slate-800 hover:bg-slate-200 focus-visible:ring-slate-400',
-    danger: 'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500',
-    warning: 'bg-amber-600 text-white hover:bg-amber-700 focus-visible:ring-amber-500',
-    ghost: 'bg-transparent text-slate-700 hover:bg-slate-100 focus-visible:ring-slate-400',
+    primary: 'bg-forest text-white hover:bg-forest-hover focus-visible:ring-forest shadow-sm',
+    secondary: 'bg-stone-100 text-ink hover:bg-stone-200 focus-visible:ring-stone-400 border border-border-warm',
+    danger: 'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500 shadow-sm',
+    warning: 'bg-amber-600 text-white hover:bg-amber-700 focus-visible:ring-amber-500 shadow-sm',
+    ghost: 'bg-transparent text-ink hover:bg-stone-100 focus-visible:ring-stone-400',
   };
 
   return (
-    <button
+    <motion.button
       type={type}
       disabled={disabled}
+      whileHover={disabled ? undefined : { y: -1 }}
+      whileTap={disabled ? undefined : { scale: 0.98 }}
+      transition={{ duration: 0.15 }}
       className={`${base} ${variants[variant] || variants.primary} ${className}`}
       {...props}
     >
       {children}
-    </button>
+    </motion.button>
   );
 }

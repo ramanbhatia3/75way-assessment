@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import { getMe } from './services/api';
 import Navbar from './components/Navbar';
 import Loader from './components/Loader';
@@ -31,36 +32,54 @@ function App() {
   }
 
   return (
-    <BrowserRouter>
-      <div className="min-h-screen bg-slate-50 text-slate-900 overflow-x-hidden">
-        <Navbar user={user} onLogout={() => setUser(null)} />
-        <main className="max-w-6xl mx-auto px-4 py-6">
-          <Routes>
-            <Route path="/" element={<HomePage user={user} />} />
-            <Route path="/book" element={<GuestPage user={user} />} />
-            <Route
-              path="/bookings"
-              element={
-                <ProtectedRoute user={user} roles={['guest', 'host']}>
-                  <GuestPage user={user} />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/host"
-              element={
-                <ProtectedRoute user={user} roles={['host']}>
-                  <HostPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/login" element={<LoginPage onAuthSuccess={setUser} />} />
-            <Route path="/signup" element={<SignupPage onAuthSuccess={setUser} />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </main>
-      </div>
-    </BrowserRouter>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <div className="min-h-screen bg-cream text-ink overflow-x-hidden">
+          <Navbar user={user} onLogout={() => setUser(null)} />
+          <main className="max-w-6xl mx-auto px-4 py-6">
+            <Routes>
+              <Route path="/" element={<HomePage user={user} />} />
+              <Route path="/book" element={<GuestPage user={user} section="book" />} />
+              <Route
+                path="/bookings"
+                element={
+                  <ProtectedRoute user={user} roles={['guest', 'host']}>
+                    <GuestPage user={user} section="bookings" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/host"
+                element={
+                  <ProtectedRoute user={user} roles={['host']}>
+                    <HostPage section="floor" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/host/reservations"
+                element={
+                  <ProtectedRoute user={user} roles={['host']}>
+                    <HostPage section="reservations" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/host/tables"
+                element={
+                  <ProtectedRoute user={user} roles={['host']}>
+                    <HostPage section="tables" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/login" element={<LoginPage onAuthSuccess={setUser} />} />
+              <Route path="/signup" element={<SignupPage onAuthSuccess={setUser} />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </main>
+        </div>
+      </BrowserRouter>
+    </MotionConfig>
   );
 }
 

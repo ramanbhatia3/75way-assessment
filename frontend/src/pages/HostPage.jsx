@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { motion } from 'motion/react';
 import {
   getFloor,
   arriveReservation,
@@ -11,8 +12,14 @@ import {
   updateTable,
 } from '../services/api';
 import { createSocket } from '../services/socket';
-import StatusBanner from '../components/StatusBanner';
+import Card from '../components/Card';
+import Input from '../components/Input';
+import Select from '../components/Select';
+import Button from '../components/Button';
+import Toast from '../components/Toast';
+import Loader from '../components/Loader';
 import TableCard from '../components/TableCard';
+import StatusBadge from '../components/StatusBadge';
 
 const TIME_SLOTS = ['17:00', '18:00', '19:00', '20:00', '21:00', '22:00'];
 
@@ -24,7 +31,10 @@ function getTodayDate() {
   return `${year}-${month}-${day}`;
 }
 
-export default function HostPage() {
+export default function HostPage({ section = 'floor' }) {
+  const showFloor = section === 'floor';
+  const showReservations = section === 'reservations';
+  const showTables = section === 'tables';
   const [date, setDate] = useState(getTodayDate);
   const [slot, setSlot] = useState('19:00');
   const [floor, setFloor] = useState([]);
@@ -33,17 +43,14 @@ export default function HostPage() {
   const [successMsg, setSuccessMsg] = useState('');
   const [actionId, setActionId] = useState(null);
 
-  // Walk-in state
   const [walkInTableId, setWalkInTableId] = useState('');
   const [walkInName, setWalkInName] = useState('');
   const [walkInSize, setWalkInSize] = useState(2);
 
-  // Search state
   const [searchDate, setSearchDate] = useState('');
   const [searchName, setSearchName] = useState('');
   const [searchResults, setSearchResults] = useState([]);
 
-  // Table management state
   const [tables, setTables] = useState([]);
   const [newTableNum, setNewTableNum] = useState('');
   const [newTableCap, setNewTableCap] = useState(4);
@@ -180,191 +187,184 @@ export default function HostPage() {
   const availableTables = floor.filter((t) => t.status === 'available');
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Date</label>
-              <input
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="space-y-6"
+    >
+      {(showFloor || showReservations) && (
+        <Card>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+              <Input
+                label="Date"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <Select
+                label="Time Slot"
+                value={slot}
+                options={TIME_SLOTS}
+                onChange={(e) => setSlot(e.target.value)}
               />
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Time Slot</label>
-              <select
-                value={slot}
-                onChange={(e) => setSlot(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                {TIME_SLOTS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {showFloor && (
+              <div className="text-xs font-medium text-forest inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Live updates
+              </div>
+            )}
           </div>
+        </Card>
+      )}
 
-          <div className="text-xs text-slate-500">Live updates</div>
-        </div>
-      </div>
+      <Toast type="success" message={successMsg} onClose={() => setSuccessMsg('')} />
+      <Toast type="error" message={errorMsg} onClose={() => setErrorMsg('')} />
 
-      <StatusBanner type="success" message={successMsg} />
-      <StatusBanner type="error" message={errorMsg} />
-
-      {loading ? (
-        <div className="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
-          Loading floor status...
-        </div>
+      {showFloor && (loading ? (
+        <Loader message="Loading floor status..." />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {floor.map((table) => (
+          {floor.map((table, idx) => (
             <TableCard
               key={table._id}
+              index={idx}
               table={table}
               isBusy={Boolean(table.reservation && actionId === table.reservation._id)}
               onAction={handleAction}
             />
           ))}
         </div>
-      )}
+      ))}
 
-      {/* Walk-In Form */}
-      <form
-        onSubmit={handleWalkIn}
-        className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3"
-      >
-        <h2 className="text-base font-semibold text-slate-800">Seat Walk-In ({date} at {slot})</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <select
-            value={walkInTableId}
-            onChange={(e) => setWalkInTableId(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-          >
-            <option value="">Select available table</option>
-            {availableTables.map((t) => (
-              <option key={t._id} value={t._id}>
-                Table {t.number} (cap {t.capacity})
-              </option>
-            ))}
-          </select>
-          <input
-            type="number"
-            min={1}
-            max={12}
-            value={walkInSize}
-            onChange={(e) => setWalkInSize(e.target.value)}
-            placeholder="Party size"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <input
-            type="text"
-            value={walkInName}
-            onChange={(e) => setWalkInName(e.target.value)}
-            placeholder="Guest name"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
-          >
-            Seat Walk-In
-          </button>
-        </div>
-      </form>
+      {showReservations && (
+        <>
+          <Card>
+        <form onSubmit={handleWalkIn} className="space-y-3">
+          <h2 className="text-base font-semibold text-ink">
+            Seat Walk-In ({date} at {slot})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <Select
+              label="Table"
+              value={walkInTableId}
+              onChange={(e) => setWalkInTableId(e.target.value)}
+            >
+              <option value="">Select available table</option>
+              {availableTables.map((t) => (
+                <option key={t._id} value={t._id}>
+                  Table {t.number} (cap {t.capacity})
+                </option>
+              ))}
+            </Select>
+            <Input
+              label="Party Size"
+              type="number"
+              min={1}
+              max={12}
+              value={walkInSize}
+              onChange={(e) => setWalkInSize(e.target.value)}
+            />
+            <Input
+              label="Guest Name"
+              type="text"
+              value={walkInName}
+              onChange={(e) => setWalkInName(e.target.value)}
+              placeholder="Guest name"
+            />
+            <Button type="submit">Seat Walk-In</Button>
+          </div>
+        </form>
+      </Card>
 
-      {/* Search Reservations */}
-      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-        <h2 className="text-base font-semibold text-slate-800">Search Reservations</h2>
-        <form onSubmit={handleSearch} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input
+      <Card className="space-y-3">
+        <h2 className="text-base font-semibold text-ink">Search Reservations</h2>
+        <form onSubmit={handleSearch} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <Input
+            label="Date"
             type="date"
             value={searchDate}
             onChange={(e) => setSearchDate(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
-          <input
+          <Input
+            label="Guest Name"
             type="text"
             value={searchName}
             onChange={(e) => setSearchName(e.target.value)}
             placeholder="Guest name"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-900 cursor-pointer"
-          >
+          <Button type="submit" variant="secondary">
             Search
-          </button>
+          </Button>
         </form>
         {searchResults.length > 0 && (
           <div className="space-y-2 pt-2">
             {searchResults.map((r) => (
-              <div key={r._id} className="text-sm p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex justify-between">
+              <div
+                key={r._id}
+                className="text-sm p-3 rounded-xl bg-cream/60 border border-border-warm flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
                 <span>
                   <strong>{r.guestName}</strong> — Table {r.tableId?.number ?? '?'} ({r.partySize} guests)
                 </span>
-                <span className="text-slate-600">
-                  {r.date} {r.slot} · {r.status}
-                </span>
+                <div className="flex items-center gap-2 text-xs text-muted">
+                  <span>
+                    {r.date} {r.slot}
+                  </span>
+                  <StatusBadge status={r.status} />
+                </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </Card>
+        </>
+      )}
 
-      {/* Manage Tables */}
-      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <h2 className="text-base font-semibold text-slate-800">Manage Tables</h2>
-        <form onSubmit={handleAddTable} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input
+      {showTables && (
+        <Card className="space-y-4">
+        <h2 className="text-base font-semibold text-ink">Manage Tables</h2>
+        <form onSubmit={handleAddTable} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <Input
+            label="Table Number"
             type="number"
             min={1}
             required
             value={newTableNum}
             onChange={(e) => setNewTableNum(e.target.value)}
             placeholder="Table number"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
-          <input
+          <Input
+            label="Capacity"
             type="number"
             min={1}
             required
             value={newTableCap}
             onChange={(e) => setNewTableCap(e.target.value)}
             placeholder="Capacity"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 cursor-pointer"
-          >
-            Add Table
-          </button>
+          <Button type="submit">Add Table</Button>
         </form>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {tables.map((t) => (
             <div
               key={t._id}
-              className="p-3 rounded-lg border border-slate-200 flex items-center justify-between text-sm"
+              className="p-3 rounded-xl border border-border-warm flex items-center justify-between text-sm bg-cream/40"
             >
               <div>
-                <div className="font-medium">Table {t.number}</div>
-                <div className="text-xs text-slate-500">Cap: {t.capacity}</div>
+                <div className="font-medium text-ink">Table {t.number}</div>
+                <div className="text-xs text-muted">Cap: {t.capacity}</div>
               </div>
               <button
                 type="button"
                 onClick={() => handleToggleTable(t)}
-                className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer ${
+                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                   t.enabled
                     ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                    : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                    : 'bg-stone-200 text-stone-700 hover:bg-stone-300'
                 }`}
               >
                 {t.enabled ? 'Enabled' : 'Disabled'}
@@ -372,7 +372,8 @@ export default function HostPage() {
             </div>
           ))}
         </div>
-      </div>
-    </div>
+      </Card>
+      )}
+    </motion.div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { fetchCsrf, login } from '../services/api';
 import Card from '../components/Card';
 import Input from '../components/Input';
@@ -35,11 +36,16 @@ export default function LoginPage({ onAuthSuccess }) {
   };
 
   return (
-    <div className="max-w-md mx-auto">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="max-w-md mx-auto"
+    >
       <Card className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-xl font-bold text-slate-900">Sign In</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-xl font-bold text-ink">Sign In</h1>
+          <p className="text-sm text-muted">
             Access your dining reservations or host floor view.
           </p>
         </div>
@@ -68,13 +74,13 @@ export default function LoginPage({ onAuthSuccess }) {
           </Button>
         </form>
 
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-center text-sm text-muted">
           New guest?{' '}
-          <Link to="/signup" className="text-indigo-600 font-medium hover:underline">
+          <Link to="/signup" className="text-forest font-medium hover:underline">
             Create an account
           </Link>
         </p>
       </Card>
-    </div>
+    </motion.div>
   );
 }

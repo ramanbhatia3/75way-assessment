@@ -1,12 +1,1 @@
 Build a dining reservation app where guests pick a date, time slot, and party size to see available tables, while the host can view a live floor status (Available, Reserved, Seated) and mark parties as arrived or cleared.
-
-
-guest - date, time and size
-availablity
-status
-marks - a c
-
-
-tables - no capacity
-
-reservations - tableid

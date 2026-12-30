@@ -1,49 +1,39 @@
-const STATUS_STYLES = {
-  available: {
-    label: 'Available',
-    card: 'border-emerald-200 bg-emerald-50/40',
-    badge: 'bg-emerald-100 text-emerald-800',
-  },
-  reserved: {
-    label: 'Reserved',
-    card: 'border-amber-200 bg-amber-50/40',
-    badge: 'bg-amber-100 text-amber-800',
-  },
-  seated: {
-    label: 'Seated',
-    card: 'border-indigo-200 bg-indigo-50/40',
-    badge: 'bg-indigo-100 text-indigo-800',
-  },
-  disabled: {
-    label: 'Disabled',
-    card: 'border-slate-200 bg-slate-100 opacity-60',
-    badge: 'bg-slate-200 text-slate-600',
-  },
+import { motion } from 'motion/react';
+import StatusBadge from './StatusBadge';
+import Button from './Button';
+
+const CARD_BG = {
+  available: 'border-emerald-200 bg-emerald-50/40',
+  reserved: 'border-amber-200 bg-amber-50/40',
+  seated: 'border-rose-200 bg-rose-50/40',
+  disabled: 'border-stone-200 bg-stone-100 opacity-65',
 };
 
-export default function TableCard({ table, isBusy, onAction }) {
-  const style = STATUS_STYLES[table.status] || STATUS_STYLES.available;
+export default function TableCard({ table, isBusy, onAction, index = 0 }) {
   const res = table.reservation;
+  const cardStyle = CARD_BG[table.status] || CARD_BG.available;
 
   return (
-    <div
-      className={`p-4 rounded-xl border shadow-sm flex flex-col justify-between gap-4 ${style.card}`}
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, delay: Math.min(index * 0.03, 0.2) }}
+      className={`p-4 rounded-2xl border shadow-sm flex flex-col justify-between gap-4 ${cardStyle}`}
     >
       <div>
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-slate-900">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-base font-semibold text-ink">
             Table {table.number}
           </h3>
-          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${style.badge}`}>
-            {style.label}
-          </span>
+          <StatusBadge status={table.status} />
         </div>
-        <p className="text-xs text-slate-500 mt-1">Capacity: {table.capacity} guests</p>
+        <p className="text-xs text-muted mt-1">Capacity: {table.capacity} guests</p>
 
         {res && (
-          <div className="mt-3 pt-3 border-t border-slate-200/70 text-sm text-slate-700">
+          <div className="mt-3 pt-3 border-t border-border-warm text-sm text-ink">
             <div className="font-medium">{res.guestName}</div>
-            <div className="text-xs text-slate-500">Party of {res.partySize}</div>
+            <div className="text-xs text-muted">Party of {res.partySize}</div>
           </div>
         )}
       </div>
@@ -52,34 +42,34 @@ export default function TableCard({ table, isBusy, onAction }) {
         <div className="flex flex-wrap gap-2">
           {table.status === 'reserved' && (
             <>
-              <button
-                type="button"
+              <Button
+                variant="primary"
                 disabled={isBusy}
                 onClick={() => onAction(res._id, 'arrive')}
-                className="flex-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                className="flex-1 text-xs px-3"
               >
                 Arrived
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="warning"
                 disabled={isBusy}
                 onClick={() => onAction(res._id, 'no-show')}
-                className="flex-1 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-medium hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
+                className="flex-1 text-xs px-3"
               >
                 No-Show
-              </button>
+              </Button>
             </>
           )}
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             disabled={isBusy}
             onClick={() => onAction(res._id, 'clear')}
-            className="flex-1 px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="flex-1 text-xs px-3"
           >
             Clear
-          </button>
+          </Button>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

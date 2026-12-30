@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { fetchCsrf, signup } from '../services/api';
 import Card from '../components/Card';
 import Input from '../components/Input';
@@ -34,11 +35,16 @@ export default function SignupPage({ onAuthSuccess }) {
   };
 
   return (
-    <div className="max-w-md mx-auto">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="max-w-md mx-auto"
+    >
       <Card className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-xl font-bold text-slate-900">Create Guest Account</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-xl font-bold text-ink">Create Guest Account</h1>
+          <p className="text-sm text-muted">
             Sign up to book tables and manage your upcoming reservations.
           </p>
         </div>
@@ -68,13 +74,13 @@ export default function SignupPage({ onAuthSuccess }) {
           </Button>
         </form>
 
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-center text-sm text-muted">
           Already have an account?{' '}
-          <Link to="/login" className="text-indigo-600 font-medium hover:underline">
+          <Link to="/login" className="text-forest font-medium hover:underline">
             Sign In
           </Link>
         </p>
       </Card>
-    </div>
+    </motion.div>
   );
 }
