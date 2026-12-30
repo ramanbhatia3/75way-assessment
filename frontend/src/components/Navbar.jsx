@@ -48,6 +48,9 @@ export default function Navbar({ user, onLogout }) {
           <NavLink to="/host/tables" className={linkClass} onClick={() => setMenuOpen(false)}>
             Tables
           </NavLink>
+          <NavLink to="/host/activity" className={linkClass} onClick={() => setMenuOpen(false)}>
+            Activity
+          </NavLink>
         </>
       )}
       {user ? (

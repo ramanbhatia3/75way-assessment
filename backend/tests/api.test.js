@@ -200,4 +200,58 @@ describe('Dining Reservation API', () => {
       });
     assert.equal(rebookRes.status, 201);
   });
+
+  it('enforces rate limits with 429 and Retry-After header on login and bookings', async () => {
+    // Login limiter: 5 failed attempts per 15 min
+    const loginAgent = request.agent(app);
+    const csrfRes = await loginAgent.get('/api/auth/csrf');
+    const csrf = extractCookie(csrfRes.headers['set-cookie'], 'csrfToken');
+
+    for (let i = 0; i < 5; i++) {
+      const r = await loginAgent
+        .post('/api/auth/login')
+        .set('x-csrf-token', csrf)
+        .send({ email: 'nobody@test.com', password: 'wrongpassword' });
+      assert.equal(r.status, 401);
+    }
+    const blockedLogin = await loginAgent
+      .post('/api/auth/login')
+      .set('x-csrf-token', csrf)
+      .send({ email: 'nobody@test.com', password: 'wrongpassword' });
+    assert.equal(blockedLogin.status, 429);
+    assert.ok(blockedLogin.headers['retry-after']);
+    assert.ok(blockedLogin.body.error);
+
+    // Booking limiter: 10 per 15 min keyed by user ID (guestAgent already made 3 bookings above)
+    for (let i = 0; i < 7; i++) {
+      await guestAgent
+        .post('/api/reservations')
+        .set('x-csrf-token', guestCsrf)
+        .send({});
+    }
+    const blockedBooking = await guestAgent
+      .post('/api/reservations')
+      .set('x-csrf-token', guestCsrf)
+      .send({});
+    assert.equal(blockedBooking.status, 429);
+    assert.ok(blockedBooking.headers['retry-after']);
+    assert.ok(blockedBooking.body.error);
+  });
+
+  it('records audit logs, enforces host-only access, and excludes sensitive data', async () => {
+    // Guest cannot access /api/audit
+    const guestAudit = await guestAgent.get('/api/audit');
+    assert.equal(guestAudit.status, 403);
+
+    // Host can access /api/audit
+    const hostAudit = await hostAgent.get('/api/audit?limit=50');
+    assert.equal(hostAudit.status, 200);
+    assert.ok(Array.isArray(hostAudit.body.logs));
+    assert.ok(hostAudit.body.logs.length > 0);
+
+    // Sensitive data must never be stored in audit logs
+    const serialized = JSON.stringify(hostAudit.body.logs).toLowerCase();
+    assert.ok(!serialized.includes('password123'));
+    assert.ok(!serialized.includes('hostpass123'));
+  });
 });

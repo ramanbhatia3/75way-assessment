@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Table = require('../models/Table');
+const { logAudit } = require('../services/auditService');
 
 async function getTables(req, res) {
   try {
@@ -19,6 +20,13 @@ async function createTable(req, res) {
     }
 
     const table = await Table.create({ number, capacity, enabled: true });
+    logAudit(req, {
+      action: 'table.create',
+      targetType: 'table',
+      targetId: table._id,
+      result: 'success',
+      changes: { number: table.number, capacity: table.capacity, enabled: table.enabled },
+    });
     res.status(201).json({ table });
   } catch (err) {
     if (err.code === 11000) {
@@ -58,6 +66,13 @@ async function updateTable(req, res) {
     if (!table) {
       return res.status(404).json({ error: 'Table not found.' });
     }
+    logAudit(req, {
+      action: 'table.update',
+      targetType: 'table',
+      targetId: table._id,
+      result: 'success',
+      changes: updates,
+    });
     res.json({ table });
   } catch (err) {
     if (err.code === 11000) {

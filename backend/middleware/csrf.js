@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { logAudit } = require('../services/auditService');
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -22,6 +23,7 @@ function verifyCsrf(req, res, next) {
   const headerToken = req.headers['x-csrf-token'];
 
   if (!cookieToken || !headerToken || cookieToken !== headerToken) {
+    logAudit(req, { action: 'csrf.denied', result: 'denied' });
     return res.status(403).json({ error: 'Invalid or missing CSRF token.' });
   }
 

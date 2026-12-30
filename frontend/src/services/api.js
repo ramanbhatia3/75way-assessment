@@ -23,6 +23,23 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 429) {
+      const retryAfter = error.response.headers?.['retry-after'];
+      if (!error.response.data?.error) {
+        error.response.data = {
+          error: retryAfter
+            ? `Too many requests. Please try again in ${retryAfter}s.`
+            : 'Too many requests. Please try again later.',
+        };
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export function fetchCsrf() {
   return api.get('/auth/csrf');
 }
@@ -93,4 +110,8 @@ export function createTable(payload) {
 
 export function updateTable(id, payload) {
   return api.patch(`/tables/${id}`, payload);
+}
+
+export function getAuditLogs(params) {
+  return api.get('/audit', { params });
 }

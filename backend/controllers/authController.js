@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { issueCsrfCookie } = require('../middleware/csrf');
+const { logAudit } = require('../services/auditService');
 
 function setAuthCookie(res, user) {
   const token = jwt.sign(
@@ -47,6 +48,14 @@ async function signup(req, res) {
     setAuthCookie(res, user);
     issueCsrfCookie(res);
 
+    logAudit(req, {
+      action: 'auth.signup',
+      targetType: 'user',
+      targetId: user._id,
+      result: 'success',
+      actor: { id: user._id, role: user.role },
+    });
+
     res.status(201).json({
       user: { id: user._id, email: user.email, role: user.role },
     });
@@ -64,16 +73,33 @@ async function login(req, res) {
 
     const user = await User.findOne({ email: email.trim().toLowerCase() });
     if (!user) {
+      logAudit(req, { action: 'auth.login', result: 'failure', changes: { reason: 'user_not_found' } });
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
+      logAudit(req, {
+        action: 'auth.login',
+        targetType: 'user',
+        targetId: user._id,
+        result: 'failure',
+        actor: { id: user._id, role: user.role },
+        changes: { reason: 'invalid_password' },
+      });
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     setAuthCookie(res, user);
     issueCsrfCookie(res);
+
+    logAudit(req, {
+      action: 'auth.login',
+      targetType: 'user',
+      targetId: user._id,
+      result: 'success',
+      actor: { id: user._id, role: user.role },
+    });
 
     res.json({
       user: { id: user._id, email: user.email, role: user.role },
@@ -84,6 +110,7 @@ async function login(req, res) {
 }
 
 function logout(req, res) {
+  logAudit(req, { action: 'auth.logout', result: 'success' });
   res.clearCookie('token', { path: '/' });
   res.clearCookie('csrfToken', { path: '/' });
   res.json({ ok: true });

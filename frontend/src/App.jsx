@@ -8,6 +8,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import HomePage from './pages/HomePage';
 import GuestPage from './pages/GuestPage';
 import HostPage from './pages/HostPage';
+import HostActivityPage from './pages/HostActivityPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -69,6 +70,14 @@ function App() {
                 element={
                   <ProtectedRoute user={user} roles={['host']}>
                     <HostPage section="tables" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/host/activity"
+                element={
+                  <ProtectedRoute user={user} roles={['host']}>
+                    <HostActivityPage />
                   </ProtectedRoute>
                 }
               />

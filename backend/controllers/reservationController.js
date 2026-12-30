@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Table = require('../models/Table');
 const Reservation = require('../models/Reservation');
+const { logAudit } = require('../services/auditService');
 const {
   isValidDateString,
   isAllowedSlot,
@@ -63,9 +64,17 @@ async function createReservation(req, res) {
     });
 
     emitFloorUpdate(req, date, slot);
+    logAudit(req, {
+      action: 'reservation.create',
+      targetType: 'reservation',
+      targetId: reservation._id,
+      result: 'success',
+      changes: { tableId, date, slot, partySize: size, status: 'reserved' },
+    });
     res.status(201).json({ reservation });
   } catch (err) {
     if (err.code === 11000) {
+      logAudit(req, { action: 'reservation.create', targetType: 'reservation', result: 'failure', changes: { reason: 'double_booking' } });
       return res.status(409).json({ error: 'Table is already reserved for this date and slot.' });
     }
     res.status(500).json({ error: 'Failed to create reservation.' });
@@ -99,6 +108,7 @@ async function cancelMyReservation(req, res) {
       return res.status(404).json({ error: 'Reservation not found.' });
     }
     if (!reservation.userId || reservation.userId.toString() !== req.user.id) {
+      logAudit(req, { action: 'reservation.cancel', targetType: 'reservation', targetId: id, result: 'denied' });
       return res.status(403).json({ error: 'Forbidden: you can only cancel your own reservations.' });
     }
     if (!reservation.active || reservation.status !== 'reserved') {
@@ -110,6 +120,13 @@ async function cancelMyReservation(req, res) {
     await reservation.save();
 
     emitFloorUpdate(req, reservation.date, reservation.slot);
+    logAudit(req, {
+      action: 'reservation.cancel',
+      targetType: 'reservation',
+      targetId: reservation._id,
+      result: 'success',
+      changes: { status: 'cancelled', active: false },
+    });
     res.json({ reservation });
   } catch (err) {
     res.status(500).json({ error: 'Failed to cancel reservation.' });
@@ -158,6 +175,13 @@ async function createWalkIn(req, res) {
     });
 
     emitFloorUpdate(req, date, slot);
+    logAudit(req, {
+      action: 'reservation.walk_in',
+      targetType: 'reservation',
+      targetId: reservation._id,
+      result: 'success',
+      changes: { tableId, date, slot, partySize: size, status: 'seated' },
+    });
     res.status(201).json({ reservation });
   } catch (err) {
     if (err.code === 11000) {
@@ -209,6 +233,13 @@ async function arriveReservation(req, res) {
     await reservation.save();
 
     emitFloorUpdate(req, reservation.date, reservation.slot);
+    logAudit(req, {
+      action: 'reservation.arrive',
+      targetType: 'reservation',
+      targetId: reservation._id,
+      result: 'success',
+      changes: { status: 'seated' },
+    });
     res.json({ reservation });
   } catch (err) {
     res.status(500).json({ error: 'Failed to mark reservation as arrived.' });
@@ -232,6 +263,13 @@ async function clearReservation(req, res) {
     await reservation.save();
 
     emitFloorUpdate(req, reservation.date, reservation.slot);
+    logAudit(req, {
+      action: 'reservation.clear',
+      targetType: 'reservation',
+      targetId: reservation._id,
+      result: 'success',
+      changes: { status: 'cleared', active: false },
+    });
     res.json({ reservation });
   } catch (err) {
     res.status(500).json({ error: 'Failed to clear reservation.' });
@@ -258,6 +296,13 @@ async function noShowReservation(req, res) {
     await reservation.save();
 
     emitFloorUpdate(req, reservation.date, reservation.slot);
+    logAudit(req, {
+      action: 'reservation.no_show',
+      targetType: 'reservation',
+      targetId: reservation._id,
+      result: 'success',
+      changes: { status: 'no_show', active: false },
+    });
     res.json({ reservation });
   } catch (err) {
     res.status(500).json({ error: 'Failed to mark reservation as no-show.' });
