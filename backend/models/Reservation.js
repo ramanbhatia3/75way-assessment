@@ -7,6 +7,11 @@ const reservationSchema = new mongoose.Schema(
       ref: 'Table',
       required: true,
     },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
     date: {
       type: String,
       required: true,
@@ -27,7 +32,7 @@ const reservationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['reserved', 'seated', 'cleared'],
+      enum: ['reserved', 'seated', 'cleared', 'cancelled', 'no_show'],
       default: 'reserved',
     },
     active: {

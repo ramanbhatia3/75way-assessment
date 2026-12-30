@@ -1,7 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import {
+  getAvailability,
+  createReservation,
+  getMyReservations,
+  cancelReservation,
+} from '../services/api';
+import StatusBanner from '../components/StatusBanner';
 
 const TIME_SLOTS = ['17:00', '18:00', '19:00', '20:00', '21:00', '22:00'];
 
@@ -13,7 +17,7 @@ function getTodayDate() {
   return `${year}-${month}-${day}`;
 }
 
-export default function GuestTab() {
+export default function GuestPage({ user }) {
   const [date, setDate] = useState(getTodayDate);
   const [slot, setSlot] = useState('19:00');
   const [partySize, setPartySize] = useState(2);
@@ -23,18 +27,30 @@ export default function GuestTab() {
   const [selectedTable, setSelectedTable] = useState(null);
   const [guestName, setGuestName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [myBookings, setMyBookings] = useState([]);
 
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  const fetchMyBookings = useCallback(async () => {
+    if (!user) {
+      setMyBookings([]);
+      return;
+    }
+    try {
+      const res = await getMyReservations();
+      setMyBookings(res.data.reservations || []);
+    } catch {
+      setMyBookings([]);
+    }
+  }, [user]);
 
   const fetchAvailability = useCallback(async () => {
     if (!date || !slot || !partySize || partySize < 1) return;
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await axios.get(`${API_BASE}/availability`, {
-        params: { date, slot, partySize },
-      });
+      const res = await getAvailability({ date, slot, partySize });
       setTables(res.data.tables || []);
       setSelectedTable((prev) =>
         prev && (res.data.tables || []).some((t) => t._id === prev._id) ? prev : null
@@ -51,6 +67,10 @@ export default function GuestTab() {
     fetchAvailability();
   }, [fetchAvailability]);
 
+  useEffect(() => {
+    fetchMyBookings();
+  }, [fetchMyBookings]);
+
   const handleConfirm = async (e) => {
     e.preventDefault();
     if (!selectedTable) return;
@@ -64,7 +84,7 @@ export default function GuestTab() {
     setSuccessMsg('');
 
     try {
-      await axios.post(`${API_BASE}/reservations`, {
+      await createReservation({
         tableId: selectedTable._id,
         date,
         slot,
@@ -78,6 +98,7 @@ export default function GuestTab() {
       setGuestName('');
       setSelectedTable(null);
       fetchAvailability();
+      fetchMyBookings();
     } catch (err) {
       setErrorMsg(err.response?.data?.error || 'Could not complete reservation.');
     } finally {
@@ -87,7 +108,6 @@ export default function GuestTab() {
 
   return (
     <div className="space-y-6">
-      {/* Search Filters */}
       <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
         <h2 className="text-lg font-semibold text-slate-800 mb-4">Find a Table</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -139,19 +159,9 @@ export default function GuestTab() {
         </div>
       </div>
 
-      {/* Status Messages */}
-      {successMsg && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
-          {successMsg}
-        </div>
-      )}
-      {errorMsg && (
-        <div className="rounded-lg bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800">
-          {errorMsg}
-        </div>
-      )}
+      <StatusBanner type="success" message={successMsg} />
+      <StatusBanner type="error" message={errorMsg} />
 
-      {/* Available Tables Grid */}
       <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-slate-800">Available Tables</h2>
@@ -198,7 +208,6 @@ export default function GuestTab() {
         )}
       </div>
 
-      {/* Booking Confirmation Form */}
       {selectedTable && (
         <form
           onSubmit={handleConfirm}
@@ -224,6 +233,51 @@ export default function GuestTab() {
             </button>
           </div>
         </form>
+      )}
+
+      {user && (
+        <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+          <h2 className="text-lg font-semibold text-slate-800">My Upcoming Bookings</h2>
+          {myBookings.length === 0 ? (
+            <p className="text-sm text-slate-500">You have no upcoming bookings.</p>
+          ) : (
+            <div className="space-y-2">
+              {myBookings.map((b) => (
+                <div
+                  key={b._id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-slate-200 bg-slate-50"
+                >
+                  <div className="text-sm">
+                    <span className="font-medium text-slate-900">
+                      Table {b.tableId?.number ?? '?'}
+                    </span>{' '}
+                    — {b.date} at {b.slot} ({b.partySize} guests, {b.status})
+                  </div>
+                  {b.status === 'reserved' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrorMsg('');
+                        setSuccessMsg('');
+                        try {
+                          await cancelReservation(b._id);
+                          setSuccessMsg('Reservation cancelled.');
+                          fetchMyBookings();
+                          fetchAvailability();
+                        } catch (err) {
+                          setErrorMsg(err.response?.data?.error || 'Failed to cancel reservation.');
+                        }
+                      }}
+                      className="px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 cursor-pointer self-start sm:self-auto"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

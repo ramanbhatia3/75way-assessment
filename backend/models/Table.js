@@ -12,6 +12,10 @@ const tableSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
+    enabled: {
+      type: Boolean,
+      default: true,
+    },
   },
   { timestamps: true }
 );

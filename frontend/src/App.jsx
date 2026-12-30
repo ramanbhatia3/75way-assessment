@@ -1,46 +1,46 @@
-import { useState } from 'react';
-import GuestTab from './components/GuestTab';
-import HostTab from './components/HostTab';
+import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { getMe } from './services/api';
+import Header from './components/Header';
+import GuestPage from './pages/GuestPage';
+import HostPage from './pages/HostPage';
+import LoginPage from './pages/LoginPage';
 
 function App() {
-  const [activeTab, setActiveTab] = useState('guest');
+  const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    getMe()
+      .then((res) => setUser(res.data.user))
+      .catch(() => setUser(null))
+      .finally(() => setAuthChecked(true));
+  }, []);
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center text-sm text-slate-500">
+        Loading...
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-slate-900">Dining Reservations</h1>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('guest')}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium cursor-pointer ${
-                activeTab === 'guest'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              Guest
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('host')}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium cursor-pointer ${
-                activeTab === 'host'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              Host
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-4 py-6">
-        {activeTab === 'guest' ? <GuestTab /> : <HostTab />}
-      </main>
-    </div>
+    <BrowserRouter>
+      <div className="min-h-screen bg-slate-100 text-slate-900">
+        <Header user={user} onLogout={() => setUser(null)} />
+        <main className="max-w-4xl mx-auto px-4 py-6">
+          <Routes>
+            <Route path="/" element={<GuestPage user={user} />} />
+            <Route
+              path="/host"
+              element={user?.role === 'host' ? <HostPage /> : <Navigate to="/login" replace />}
+            />
+            <Route path="/login" element={<LoginPage onAuthSuccess={setUser} />} />
+          </Routes>
+        </main>
+      </div>
+    </BrowserRouter>
   );
 }
 
