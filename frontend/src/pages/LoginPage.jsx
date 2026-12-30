@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { fetchCsrf, login, signup } from '../services/api';
-import StatusBanner from '../components/StatusBanner';
+import { Link, useNavigate } from 'react-router-dom';
+import { fetchCsrf, login } from '../services/api';
+import Card from '../components/Card';
+import Input from '../components/Input';
+import Button from '../components/Button';
+import Toast from '../components/Toast';
 
 export default function LoginPage({ onAuthSuccess }) {
-  const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -21,73 +23,58 @@ export default function LoginPage({ onAuthSuccess }) {
     setSubmitting(true);
 
     try {
-      const res = isSignup
-        ? await signup(email, password)
-        : await login(email, password);
+      const res = await login(email, password);
       const user = res.data.user;
       onAuthSuccess(user);
-      navigate(user.role === 'host' ? '/host' : '/');
+      navigate(user.role === 'host' ? '/host' : '/book');
     } catch (err) {
-      setErrorMsg(err.response?.data?.error || 'Authentication failed.');
+      setErrorMsg(err.response?.data?.error || 'Invalid email or password.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 max-w-md mx-auto space-y-4">
-      <h2 className="text-lg font-semibold text-slate-800">
-        {isSignup ? 'Create Guest Account' : 'Sign In'}
-      </h2>
+    <div className="max-w-md mx-auto">
+      <Card className="space-y-5">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold text-slate-900">Sign In</h1>
+          <p className="text-sm text-slate-600">
+            Access your dining reservations or host floor view.
+          </p>
+        </div>
 
-      <StatusBanner type="error" message={errorMsg} />
+        <Toast type="error" message={errorMsg} onClose={() => setErrorMsg('')} />
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
-          <input
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            label="Email"
             type="email"
             required
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
-          <input
+          <Input
+            label="Password"
             type="password"
             required
-            minLength={6}
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
-        </div>
+          <Button type="submit" disabled={submitting} className="w-full">
+            {submitting ? 'Signing in...' : 'Sign In'}
+          </Button>
+        </form>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-        >
-          {submitting ? 'Please wait...' : isSignup ? 'Sign Up as Guest' : 'Login'}
-        </button>
-      </form>
-
-      <div className="text-center text-sm text-slate-600">
-        {isSignup ? 'Already have an account?' : 'New guest?'}{' '}
-        <button
-          type="button"
-          onClick={() => {
-            setIsSignup(!isSignup);
-            setErrorMsg('');
-          }}
-          className="text-indigo-600 font-medium hover:underline cursor-pointer"
-        >
-          {isSignup ? 'Sign In' : 'Create an account'}
-        </button>
-      </div>
+        <p className="text-center text-sm text-slate-600">
+          New guest?{' '}
+          <Link to="/signup" className="text-indigo-600 font-medium hover:underline">
+            Create an account
+          </Link>
+        </p>
+      </Card>
     </div>
   );
 }
