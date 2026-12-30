@@ -2,11 +2,46 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Table = require('../models/Table');
 const Reservation = require('../models/Reservation');
+const {
+  isValidDateString,
+  isAllowedSlot,
+  isPastDateOrSlot,
+} = require('../utils/validation');
 
 const router = express.Router();
 
 function isValidObjectId(id) {
   return mongoose.Types.ObjectId.isValid(id);
+}
+
+function requireHostAuth(req, res, next) {
+  const configuredPassword = process.env.HOST_PASSWORD;
+  if (!configuredPassword) {
+    return res.status(500).json({ error: 'Host password is not configured on the server.' });
+  }
+  const provided = req.headers['x-host-password'];
+  if (!provided || provided !== configuredPassword) {
+    return res.status(401).json({ error: 'Unauthorized: invalid host password.' });
+  }
+  next();
+}
+
+const reservationHits = new Map();
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX = 10;
+
+function rateLimitReservations(req, res, next) {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const now = Date.now();
+  const timestamps = (reservationHits.get(ip) || []).filter(
+    (t) => now - t < RATE_LIMIT_WINDOW_MS
+  );
+  if (timestamps.length >= RATE_LIMIT_MAX) {
+    return res.status(429).json({ error: 'Too many reservation requests. Please try again later.' });
+  }
+  timestamps.push(now);
+  reservationHits.set(ip, timestamps);
+  next();
 }
 
 function emitFloorUpdate(req, date, slot) {
@@ -22,8 +57,11 @@ router.get('/availability', async (req, res) => {
     const { date, slot, partySize } = req.query;
     const size = Number(partySize);
 
-    if (!date || typeof date !== 'string' || !slot || typeof slot !== 'string' || !Number.isInteger(size) || size < 1) {
-      return res.status(400).json({ error: 'Valid date, slot, and positive integer partySize are required.' });
+    if (!isValidDateString(date) || !isAllowedSlot(slot) || !Number.isInteger(size) || size < 1) {
+      return res.status(400).json({ error: 'Valid YYYY-MM-DD date, allowed slot, and positive integer partySize are required.' });
+    }
+    if (isPastDateOrSlot(date, slot)) {
+      return res.status(400).json({ error: 'Cannot check availability for a past date or time slot.' });
     }
 
     const activeReservations = await Reservation.find({ date, slot, active: true }).select('tableId');
@@ -41,7 +79,7 @@ router.get('/availability', async (req, res) => {
 });
 
 // POST /api/reservations
-router.post('/reservations', async (req, res) => {
+router.post('/reservations', rateLimitReservations, async (req, res) => {
   try {
     const { tableId, date, slot, partySize, guestName } = req.body;
     const size = Number(partySize);
@@ -49,17 +87,18 @@ router.post('/reservations', async (req, res) => {
     if (
       !tableId ||
       !isValidObjectId(tableId) ||
-      !date ||
-      typeof date !== 'string' ||
-      !slot ||
-      typeof slot !== 'string' ||
+      !isValidDateString(date) ||
+      !isAllowedSlot(slot) ||
       !Number.isInteger(size) ||
       size < 1 ||
       !guestName ||
       typeof guestName !== 'string' ||
       !guestName.trim()
     ) {
-      return res.status(400).json({ error: 'Valid tableId, date, slot, partySize, and guestName are required.' });
+      return res.status(400).json({ error: 'Valid tableId, YYYY-MM-DD date, allowed slot, partySize, and guestName are required.' });
+    }
+    if (isPastDateOrSlot(date, slot)) {
+      return res.status(400).json({ error: 'Cannot book a reservation for a past date or time slot.' });
     }
 
     const table = await Table.findById(tableId);
@@ -91,12 +130,12 @@ router.post('/reservations', async (req, res) => {
 });
 
 // GET /api/floor?date=YYYY-MM-DD&slot=HH:MM
-router.get('/floor', async (req, res) => {
+router.get('/floor', requireHostAuth, async (req, res) => {
   try {
     const { date, slot } = req.query;
 
-    if (!date || typeof date !== 'string' || !slot || typeof slot !== 'string') {
-      return res.status(400).json({ error: 'Valid date and slot are required.' });
+    if (!isValidDateString(date) || !isAllowedSlot(slot)) {
+      return res.status(400).json({ error: 'Valid YYYY-MM-DD date and allowed slot are required.' });
     }
 
     const [tables, activeReservations] = await Promise.all([
@@ -126,7 +165,7 @@ router.get('/floor', async (req, res) => {
 });
 
 // PATCH /api/reservations/:id/arrive
-router.patch('/reservations/:id/arrive', async (req, res) => {
+router.patch('/reservations/:id/arrive', requireHostAuth, async (req, res) => {
   try {
     const { id } = req.params;
     if (!isValidObjectId(id)) {
@@ -137,8 +176,8 @@ router.patch('/reservations/:id/arrive', async (req, res) => {
     if (!reservation) {
       return res.status(404).json({ error: 'Reservation not found.' });
     }
-    if (!reservation.active || reservation.status === 'cleared') {
-      return res.status(400).json({ error: 'Reservation is no longer active.' });
+    if (!reservation.active || reservation.status !== 'reserved') {
+      return res.status(400).json({ error: 'Only active reserved parties can be marked as arrived.' });
     }
 
     reservation.status = 'seated';
@@ -152,7 +191,7 @@ router.patch('/reservations/:id/arrive', async (req, res) => {
 });
 
 // PATCH /api/reservations/:id/clear
-router.patch('/reservations/:id/clear', async (req, res) => {
+router.patch('/reservations/:id/clear', requireHostAuth, async (req, res) => {
   try {
     const { id } = req.params;
     if (!isValidObjectId(id)) {

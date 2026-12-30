@@ -1,11 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { io } from 'socket.io-client';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
 const TIME_SLOTS = ['17:00', '18:00', '19:00', '20:00', '21:00', '22:00'];
 
 function getTodayDate() {
-  return new Date().toISOString().split('T')[0];
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 const STATUS_STYLES = {
@@ -27,6 +33,8 @@ const STATUS_STYLES = {
 };
 
 export default function HostTab() {
+  const [hostPassword, setHostPassword] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
   const [date, setDate] = useState(getTodayDate);
   const [slot, setSlot] = useState('19:00');
   const [floor, setFloor] = useState([]);
@@ -36,43 +44,110 @@ export default function HostTab() {
 
   const fetchFloor = useCallback(
     async (showLoader = false) => {
-      if (!date || !slot) return;
+      if (!date || !slot || !hostPassword) return;
       if (showLoader) setLoading(true);
       try {
         const res = await axios.get(`${API_BASE}/floor`, {
           params: { date, slot },
+          headers: { 'x-host-password': hostPassword },
         });
         setFloor(res.data.floor || []);
         setErrorMsg('');
       } catch (err) {
-        setErrorMsg(err.response?.data?.error || 'Failed to load floor status.');
+        if (err.response?.status === 401) {
+          setHostPassword('');
+          setFloor([]);
+          setErrorMsg('Invalid host password. Please try again.');
+        } else {
+          setErrorMsg(err.response?.data?.error || 'Failed to load floor status.');
+        }
       } finally {
         if (showLoader) setLoading(false);
       }
     },
-    [date, slot]
+    [date, slot, hostPassword]
   );
 
   useEffect(() => {
-    fetchFloor(true);
-    const interval = setInterval(() => {
+    if (hostPassword) {
+      fetchFloor(true);
+    }
+  }, [fetchFloor, hostPassword]);
+
+  useEffect(() => {
+    if (!hostPassword) return;
+    const socket = io(SOCKET_URL);
+
+    socket.on('floorUpdated', () => {
       fetchFloor(false);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [fetchFloor]);
+    });
+
+    socket.on('connect', () => {
+      fetchFloor(false);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [fetchFloor, hostPassword]);
 
   const handleAction = async (reservationId, action) => {
     setActionId(reservationId);
     setErrorMsg('');
     try {
-      await axios.patch(`${API_BASE}/reservations/${reservationId}/${action}`);
+      await axios.patch(
+        `${API_BASE}/reservations/${reservationId}/${action}`,
+        {},
+        { headers: { 'x-host-password': hostPassword } }
+      );
       await fetchFloor(false);
     } catch (err) {
-      setErrorMsg(err.response?.data?.error || `Failed to ${action} reservation.`);
+      if (err.response?.status === 401) {
+        setHostPassword('');
+        setFloor([]);
+        setErrorMsg('Invalid host password. Please log in again.');
+      } else {
+        setErrorMsg(err.response?.data?.error || `Failed to ${action} reservation.`);
+      }
     } finally {
       setActionId(null);
     }
   };
+
+  if (!hostPassword) {
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!passwordInput.trim()) return;
+          setErrorMsg('');
+          setHostPassword(passwordInput);
+        }}
+        className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 max-w-md mx-auto space-y-4"
+      >
+        <h2 className="text-lg font-semibold text-slate-800">Host Access</h2>
+        <p className="text-sm text-slate-500">Enter the host password to view and manage the floor.</p>
+        {errorMsg && (
+          <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">
+            {errorMsg}
+          </div>
+        )}
+        <input
+          type="password"
+          placeholder="Host password"
+          value={passwordInput}
+          onChange={(e) => setPasswordInput(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <button
+          type="submit"
+          className="w-full px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
+        >
+          Unlock Host View
+        </button>
+      </form>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -106,7 +181,7 @@ export default function HostTab() {
             </div>
           </div>
 
-          <div className="text-xs text-slate-500">Auto-refreshes every 5s</div>
+          <div className="text-xs text-slate-500">Live updates</div>
         </div>
       </div>
 
